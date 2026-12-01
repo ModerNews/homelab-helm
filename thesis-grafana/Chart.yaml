@@ -1,0 +1,16 @@
+apiVersion: v2
+name: thesis-grafana
+description: >-
+  Grafana for the engineering thesis bench's metrics, reading the long-lived
+  store in ../thesis-metrics rather than anything on the bench itself
+type: application
+version: 0.1.0
+
+maintainers:
+  - name: Grzegorz Jagielski
+    url: https://github.com/ModerNews
+
+dependencies:
+  - name: grafana
+    version: 10.5.15
+    repository: https://grafana.github.io/helm-charts

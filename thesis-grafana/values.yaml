@@ -1,0 +1,86 @@
+# Grafana over the thesis bench's metrics. Separate from the bench's own
+# Grafana (which lives on the cluster under test and dies with it) and
+# separate from anything else in this cluster: it reads one datasource, the
+# remote-write store in ../thesis-metrics.
+#
+# This file is consumed twice: by the upstream grafana chart, and by this
+# repo's own chart for the admin credential below (which the upstream chart
+# ignores).
+
+# Where the admin password comes from. Not a literal and not left to the
+# subchart's generator: unset, the chart mints a random password on every
+# render, the Deployment's checksum annotation changes with it, and the
+# Application never reaches Synced - selfHeal then re-applies it on a loop.
+# VSO materialises Secret/thesis-grafana-admin from this KV entry instead.
+adminCredential:
+  enabled: true
+  secretName: thesis-grafana-admin
+  vault:
+    address: http://transit-vault.transit-vault.svc.cluster.local:8200
+    mount: secret
+    # The entry holds `admin-user` and `admin-password`. Write it once:
+    #   vault kv put secret/grafana/thesis admin-user=admin admin-password=...
+    path: grafana/thesis
+    refreshAfter: 1h
+
+grafana:
+  admin:
+    existingSecret: thesis-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClassName: local-path
+    accessModes:
+      - ReadWriteOnce
+
+  # The whole point of this instance. `isDefault` so a dashboard built without
+  # naming a datasource still reads the bench's metrics.
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: thesis-metrics
+          type: prometheus
+          uid: thesis-metrics
+          access: proxy
+          url: http://thesis-metrics.monitoring.svc.cluster.local:9090
+          isDefault: true
+          jsonData:
+            timeInterval: 30s
+            # The bench's samples arrive by remote-write, so the newest point
+            # can lag the wall clock by a queue flush; without this a "last 5
+            # minutes" panel renders an empty right-hand edge and reads as an
+            # outage rather than as latency.
+            timeShift: null
+
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+    hosts:
+      - thesis-grafana.gruzin.eu
+    tls:
+      - hosts:
+          - thesis-grafana.gruzin.eu
+        secretName: thesis-grafana-tls
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+  # Nothing in this cluster is scraped for the thesis, so the sidecar that
+  # watches for dashboard ConfigMaps stays off: dashboards are built in the UI
+  # and kept on the volume above.
+  sidecar:
+    dashboards:
+      enabled: false
+    datasources:
+      enabled: false
