@@ -65,11 +65,26 @@ grafana:
       cpu: "1"
       memory: 512Mi
 
-  # Nothing in this cluster is scraped for the thesis, so the sidecar that
-  # watches for dashboard ConfigMaps stays off: dashboards are built in the UI
-  # and kept on the volume above.
   sidecar:
+    # On, so the dashboards in files/ are delivered as labelled ConfigMaps
+    # (templates/dashboards.yaml) and a dashboard edited in the UI can be
+    # exported back into the repo rather than living only on the volume.
     dashboards:
-      enabled: false
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      # Only this namespace: the thesis dashboards and nothing this cluster's
+      # other apps might label for a Grafana of their own.
+      searchNamespace: monitoring
+      folder: /tmp/dashboards
+      provider:
+        foldersFromFilesStructure: false
+    # The datasource is provisioned from values above, not discovered.
     datasources:
       enabled: false
+
+# Label the dashboard ConfigMaps this chart renders with what the sidecar above
+# watches for. One key, used in both places, so they cannot disagree.
+dashboards:
+  label: grafana_dashboard
+  labelValue: "1"

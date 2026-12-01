@@ -1,0 +1,27 @@
+{{- /*
+Dashboards as ConfigMaps labelled for Grafana's sidecar, the same delivery the
+thesis repository uses for the bench's own Grafana
+(platform/monitoring/extra/thesis-isolation-dashboard.yaml). Kept as real JSON
+files under files/ rather than inline in values, so they diff and lint like
+code and can be exported from Grafana and dropped back in.
+
+The JSON is a copy of the bench dashboard's, adapted for a store that holds
+every run at once: a row for locating a run on the timeline, a 24h default
+window and no auto-refresh. The two will drift - if that becomes a problem the
+bench's own copy is the one to drop, since the cluster it runs on is destroyed
+with every run and this store is what remains.
+*/}}
+{{- range $path, $_ := .Files.Glob "files/*.json" }}
+{{- $name := base $path | trimSuffix ".json" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-%s" $.Release.Name $name | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "thesis-grafana.labels" $ | nindent 4 }}
+    {{ $.Values.dashboards.label }}: {{ $.Values.dashboards.labelValue | quote }}
+data:
+  {{ base $path }}: |
+    {{- $.Files.Get $path | nindent 4 }}
+{{- end }}

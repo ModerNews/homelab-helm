@@ -34,6 +34,23 @@ Tailscale address, like the rest of this cluster's apps, so it resolves only
 where Tailscale does. The bench itself never talks to this hostname; it writes
 to the WireGuard tunnel address by IP.
 
+## Dashboards
+
+`files/*.json` are delivered as ConfigMaps labelled `grafana_dashboard` and
+loaded by Grafana's sidecar, so a dashboard is a file in git: edit it here, or
+export it from the UI and drop it back in.
+
+`thesis-isolation.json` is the bench dashboard's panels — the isolation
+overhead of section 5.4.2 and the noisy-neighbour signals of 5.3.3 — adapted
+for a store that holds every run at once: a first row for locating a run on the
+timeline (tenant namespaces standing, reference-load vs probe pods), a 24h
+default window and no auto-refresh.
+
+It is a copy of `platform/monitoring/extra/thesis-isolation-dashboard.yaml` in
+the thesis repository, which serves the bench's own Grafana. The two will
+drift; if that matters, the bench's copy is the one to drop, since the cluster
+it runs on is destroyed with every run.
+
 ## Attributing a series to a run
 
 Everything in the store carries `bench="thesis"` and
