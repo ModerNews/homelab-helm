@@ -9,17 +9,23 @@ its own Grafana goes with it.
 
 ## One manual step before it starts
 
-The admin credential comes from Vault through VSO, not from git and not from
-the upstream chart's generator (which mints a new random password on every
-render and leaves the Application permanently OutOfSync). Write the entry once:
+The admin credential is a Secret created directly on the cluster — not a
+literal in git, and not the upstream chart's generator, which mints a new
+random password on every render and leaves the Application permanently
+OutOfSync with selfHeal cycling the pod. Create it once:
 
 ```sh
-vault kv put secret/grafana/thesis admin-user=admin admin-password=<password>
+kubectl -n monitoring create secret generic thesis-grafana-admin \
+  --from-literal=admin-user=admin \
+  --from-literal=admin-password="$(openssl rand -base64 24)"
 ```
 
-Until that exists, `Secret/thesis-grafana-admin` is not created and the pod
-stays pending on it. That is the intended failure: a Grafana that came up with
-a password nobody chose would be worse.
+Not VSO/Vault like this repo's OIDC clients: Vault's `vso` Kubernetes auth role
+does not bind the `default` service account in `monitoring`, so a
+VaultStaticSecret here fails its login with 403, and the sync-wave ordering
+then blocks the whole release. Binding another namespace is a change to live
+Vault config that nothing in this repository declares, so this follows the
+`secret.example.yaml` convention (`../wireguard`) instead.
 
 ## Where it is
 

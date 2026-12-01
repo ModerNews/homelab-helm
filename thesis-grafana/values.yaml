@@ -3,25 +3,14 @@
 # separate from anything else in this cluster: it reads one datasource, the
 # remote-write store in ../thesis-metrics.
 #
-# This file is consumed twice: by the upstream grafana chart, and by this
-# repo's own chart for the admin credential below (which the upstream chart
-# ignores).
+# Everything below the `grafana:` key is the upstream chart's; this chart adds
+# no resources of its own beyond the guarded example in templates/.
 
-# Where the admin password comes from. Not a literal and not left to the
-# subchart's generator: unset, the chart mints a random password on every
-# render, the Deployment's checksum annotation changes with it, and the
-# Application never reaches Synced - selfHeal then re-applies it on a loop.
-# VSO materialises Secret/thesis-grafana-admin from this KV entry instead.
-adminCredential:
-  enabled: true
-  secretName: thesis-grafana-admin
-  vault:
-    address: http://transit-vault.transit-vault.svc.cluster.local:8200
-    mount: secret
-    # The entry holds `admin-user` and `admin-password`. Write it once:
-    #   vault kv put secret/grafana/thesis admin-user=admin admin-password=...
-    path: grafana/thesis
-    refreshAfter: 1h
+# The admin credential is a Secret created out-of-band, not a literal here and
+# not left to the subchart's generator: unset, the chart mints a random
+# password on every render, the Deployment's checksum annotation changes with
+# it, and the Application never reaches Synced - selfHeal then re-applies it on
+# a loop. See templates/secret.example.yaml for the one command that creates it.
 
 grafana:
   admin:
