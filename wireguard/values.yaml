@@ -30,7 +30,9 @@ wireguard:
   # the shape and the README for the one-line command to create it for real.
   secretName: wireguard-privatekey
 
-# Ports arriving on the tunnel that get DNAT'd to the target Service.
+# Ports arriving on the tunnel that get DNAT'd to a target Service. Each port
+# may name its own `targetService`; without one it goes to `targetService`
+# below.
 # The Service is resolved by DNS at pod startup (not hardcoded to a
 # ClusterIP) so it keeps working if the Service is ever recreated.
 forward:
@@ -40,3 +42,9 @@ forward:
       target: 80
     - listen: 443
       target: 443
+    # The thesis bench's Prometheus remote-writes here over the tunnel. Its
+    # cluster is destroyed and rebuilt between test runs, so the samples have
+    # to leave it while it is still up - see ../thesis-metrics.
+    - listen: 9201
+      target: 9090
+      targetService: thesis-metrics.monitoring.svc.cluster.local

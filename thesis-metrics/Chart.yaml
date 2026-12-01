@@ -1,0 +1,18 @@
+apiVersion: v2
+name: thesis-metrics
+description: >-
+  Long-lived Prometheus for the engineering thesis bench. Receives remote-write
+  from the throwaway bench cluster, which is destroyed and rebuilt per test run
+type: application
+version: 0.1.0
+appVersion: "v3.16.0"
+
+maintainers:
+  - name: Grzegorz Jagielski
+    url: https://github.com/ModerNews
+
+# No dependencies, and deliberately not the kube-prometheus-stack: this
+# Prometheus scrapes nothing. It only receives remote-write, so the stack's
+# exporters, operator and alerting would all be dead weight - and the operator
+# CRDs already in this cluster have no operator behind them to reconcile a
+# Prometheus resource.

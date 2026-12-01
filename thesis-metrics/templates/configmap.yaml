@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "thesis-metrics.labels" . | nindent 4 }}
+data:
+  prometheus.yml: |
+    global:
+      external_labels:
+        {{- toYaml .Values.externalLabels | nindent 8 }}
+    # No scrape_configs on purpose. The targets are kubelets and cAdvisor
+    # inside a cluster on the far side of a tunnel, which is destroyed and
+    # re-addressed between runs; the bench's own Prometheus scrapes them and
+    # forwards the result here, so this one only has to store what arrives.
+    storage:
+      tsdb:
+        out_of_order_time_window: {{ .Values.outOfOrderTimeWindow }}

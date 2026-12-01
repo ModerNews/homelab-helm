@@ -31,8 +31,6 @@ spec:
               add: ["NET_ADMIN"]
               drop: ["ALL"]
           env:
-            - name: FORWARD_TARGET_HOST
-              value: {{ .Values.forward.targetService | quote }}
             - name: WG_ADDRESS
               value: {{ .Values.wireguard.address | quote }}
             - name: WG_LISTEN_PORT

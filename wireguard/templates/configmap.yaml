@@ -11,18 +11,31 @@ data:
 
     PRIVATE_KEY="$(cat /secrets/privateKey)"
 
-    TARGET_IP=""
-    for i in $(seq 1 10); do
-      TARGET_IP="$(getent hosts "$FORWARD_TARGET_HOST" | awk '{print $1}' | head -n1)"
-      [ -n "$TARGET_IP" ] && break
-      echo "waiting for $FORWARD_TARGET_HOST to resolve..." >&2
-      sleep 3
-    done
-    if [ -z "$TARGET_IP" ]; then
-      echo "failed to resolve $FORWARD_TARGET_HOST after retries" >&2
+    # Resolved at startup rather than hardcoded to a ClusterIP so a forward
+    # keeps working if its Service is ever recreated. Prints nothing when the
+    # name never resolves: the caller decides, because `exit` inside a command
+    # substitution only leaves the subshell.
+    resolve() {
+      _host="$1"
+      _ip=""
+      for _try in $(seq 1 10); do
+        _ip="$(getent hosts "$_host" | awk '{print $1}' | head -n1)"
+        [ -n "$_ip" ] && break
+        echo "waiting for $_host to resolve..." >&2
+        sleep 3
+      done
+      echo "$_ip"
+    }
+
+    {{- range $index, $port := .Values.forward.ports }}
+    {{- $host := $port.targetService | default $.Values.forward.targetService }}
+    TARGET_{{ $index }}="$(resolve {{ $host | quote }})"
+    if [ -z "${TARGET_{{ $index }}}" ]; then
+      echo "failed to resolve {{ $host }} after retries" >&2
       exit 1
     fi
-    echo "forwarding to $FORWARD_TARGET_HOST -> $TARGET_IP"
+    echo "forwarding :{{ $port.listen }} -> {{ $host }}:{{ $port.target }} (${TARGET_{{ $index }}})"
+    {{- end }}
 
     {
       echo "[Interface]"
@@ -30,12 +43,12 @@ data:
       echo "ListenPort = ${WG_LISTEN_PORT}"
       echo "PrivateKey = ${PRIVATE_KEY}"
       echo "MTU = ${WG_MTU}"
-      {{- range .Values.forward.ports }}
-      echo "PostUp = iptables -t nat -A PREROUTING -i %i -p tcp --dport {{ .listen }} -j DNAT --to-destination ${TARGET_IP}:{{ .target }}"
+      {{- range $index, $port := .Values.forward.ports }}
+      echo "PostUp = iptables -t nat -A PREROUTING -i %i -p tcp --dport {{ $port.listen }} -j DNAT --to-destination ${TARGET_{{ $index }}}:{{ $port.target }}"
       {{- end }}
       echo "PostUp = iptables -t nat -A POSTROUTING ! -o wg0 -j MASQUERADE"
-      {{- range .Values.forward.ports }}
-      echo "PreDown = iptables -t nat -D PREROUTING -i %i -p tcp --dport {{ .listen }} -j DNAT --to-destination ${TARGET_IP}:{{ .target }}"
+      {{- range $index, $port := .Values.forward.ports }}
+      echo "PreDown = iptables -t nat -D PREROUTING -i %i -p tcp --dport {{ $port.listen }} -j DNAT --to-destination ${TARGET_{{ $index }}}:{{ $port.target }}"
       {{- end }}
       echo "PreDown = iptables -t nat -D POSTROUTING ! -o wg0 -j MASQUERADE"
       echo ""

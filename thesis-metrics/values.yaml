@@ -1,0 +1,54 @@
+image:
+  repository: quay.io/prometheus/prometheus
+  tag: v3.16.0
+  pullPolicy: IfNotPresent
+
+port: 9090
+
+# The bench writes here over the WireGuard tunnel; nothing is scraped. The
+# retention has to outlast the whole measurement campaign (section 5.4.3 wants
+# five runs of each of three variants), not a week, because the cluster the
+# samples came from no longer exists by the time they are read.
+retention:
+  time: 400d
+  # Below the volume size on purpose: the size cap governs block storage only,
+  # so the WAL and head need headroom beneath the 20Gi PVC.
+  size: 18GB
+
+# Remote-write from a cluster that is rebuilt between runs can deliver samples
+# slightly behind the head block - a fresh bench starts its own clock and the
+# tunnel adds latency - so a window is allowed rather than letting those
+# samples be dropped as out of order.
+outOfOrderTimeWindow: 30m
+
+# Labels stamped on everything this Prometheus stores, so a series can always
+# be traced to the bench that produced it rather than to this cluster.
+externalLabels:
+  collector: thesis-metrics
+
+persistence:
+  enabled: true
+  size: 20Gi
+  storageClass: local-path
+  accessMode: ReadWriteOnce
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+ingress:
+  enabled: true
+  className: traefik
+  host: thesis-metrics.gruzin.eu
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    enabled: true
+    secretName: thesis-metrics-tls
+
+homepage:
+  enabled: false
