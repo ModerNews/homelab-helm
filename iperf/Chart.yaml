@@ -1,0 +1,10 @@
+apiVersion: v2
+name: iperf
+description: LAN throughput testing - an iperf3 server on the node, plus OpenSpeedTest as a browser GUI
+type: application
+version: 0.1.0
+appVersion: "3.22.1"
+
+maintainers:
+  - name: Grzegorz Jagielski
+    url: https://github.com/ModerNews

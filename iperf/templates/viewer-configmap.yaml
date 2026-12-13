@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-viewer
+  labels:
+    {{- include "iperf.labels" . | nindent 4 }}
+data:
+  default.conf: |
+    server {
+      listen {{ .Values.viewer.port }};
+      root /usr/share/nginx/html;
+
+      location = /iperf3.log {
+        alias /data/iperf3.log;
+        default_type application/x-ndjson;
+        add_header Cache-Control no-store;
+        gzip on;
+        gzip_types application/x-ndjson;
+      }
+    }
+  index.html: |
+{{ tpl (.Files.Get "files/index.html") . | indent 4 }}

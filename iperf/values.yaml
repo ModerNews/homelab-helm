@@ -1,0 +1,64 @@
+# The single k0s node. Shown on the page as the address to point clients at.
+nodeAddress: 192.168.0.253
+
+iperf3:
+  image:
+    repository: networkstatic/iperf3
+    tag: "3.22.1"
+    pullPolicy: IfNotPresent
+
+  # The pod runs in the host network namespace, so clients hit the node
+  # directly: `iperf3 -c 192.168.0.253` (add -u for UDP, -R for download).
+  # That keeps the CNI and kube-proxy out of the path being measured.
+  port: 5201
+
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    # No CPU limit: throttling would show up as lost throughput in the results.
+    limits:
+      memory: 128Mi
+
+# Serves the results page and the server's JSON log. Also on the host network,
+# so this port is taken on the node.
+viewer:
+  image:
+    repository: nginxinc/nginx-unprivileged
+    tag: 1.31.7-alpine
+    pullPolicy: IfNotPresent
+  port: 5280
+  # The page renders only the newest N tests. The log itself keeps everything.
+  maxTests: 200
+  resources:
+    requests:
+      cpu: 5m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
+# Holds iperf3.log: one JSON event per line, about 1 KB per stream-second of
+# testing. 1Gi lasts years at a homelab pace, so the log is never rotated.
+persistence:
+  size: 1Gi
+  storageClass: local-path
+  accessMode: ReadWriteOnce
+
+ingress:
+  enabled: true
+  className: traefik
+  host: iperf.gruzin.eu
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    enabled: true
+    secretName: iperf-tls
+
+homepage:
+  enabled: true
+  name: iperf3
+  group: Uplink
+  icon: mdi-speedometer
+  description: Server on 192.168.0.253:5201
+  weight: 50
+  siteMonitor: http://iperf.iperf.svc.cluster.local/

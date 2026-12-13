@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iperf3</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+  code { font: 0.9em ui-monospace, monospace; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid #8884; padding: 0.3rem 0.6rem; text-align: left; vertical-align: top; }
+  td:not(:last-child) { white-space: nowrap; }
+  .wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>iperf3</h1>
+<p>
+  Server: <code>{{ .Values.nodeAddress }}:{{ .Values.iperf3.port }}</code>.
+  Run <code>iperf3 -c {{ .Values.nodeAddress }}{{ if ne (int .Values.iperf3.port) 5201 }} -p {{ .Values.iperf3.port }}{{ end }}</code> for upload, add <code>-R</code> for download, <code>-u -b 500M</code> for UDP.
+  Results are as the server saw them. <a href="">Reload</a> · <a href="iperf3.log">raw log</a>
+</p>
+<div class="wrap">
+<table>
+  <thead>
+    <tr><th>Time</th><th>Client</th><th>Test</th><th>Received</th><th>Sent</th><th>UDP loss / jitter</th><th>Note</th></tr>
+  </thead>
+  <tbody id="rows"><tr><td colspan="7">Loading…</td></tr></tbody>
+</table>
+</div>
+<script>
+const MAX_TESTS = {{ .Values.viewer.maxTests | int }};
+
+const rate = (s) => {
+  const b = s && s.bits_per_second;
+  if (!b) return "";
+  return b >= 1e9 ? (b / 1e9).toFixed(2) + " Gbit/s" : (b / 1e6).toFixed(1) + " Mbit/s";
+};
+
+function parse(text) {
+  const tests = [];
+  let cur = null;
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    let ev;
+    try { ev = JSON.parse(line); } catch { continue; }
+    const d = ev.data;
+    if (ev.event === "start") {
+      cur = { start: d };
+      tests.push(cur);
+    } else if (ev.event === "interval" && cur) {
+      cur.last = d;
+    } else if (ev.event === "end" && cur) {
+      // The server writes an empty end after a shutdown error.
+      if (d && Object.keys(d).length) cur.end = d;
+      cur = null;
+    } else if (ev.event === "error" && cur) {
+      cur.error = String(d);
+      cur = null;
+    }
+  }
+  return tests;
+}
+
+function row(t, isLast) {
+  const s = t.start, ts = s.test_start || {};
+  const dir = ts.bidir ? "bidirectional" : ts.reverse ? "server → client" : "client → server";
+  const streams = ts.num_streams > 1 ? ` ×${ts.num_streams}` : "";
+  const cells = [
+    new Date(s.timestamp.timemillisecs).toLocaleString(),
+    s.connected && s.connected[0] ? s.connected[0].remote_host : "",
+    `${ts.protocol}${streams}, ${dir}, ${ts.duration} s`,
+  ];
+  let note = t.error || "";
+  // Bidirectional tests report the second direction under *_bidir_reverse.
+  const pick = (...xs) => xs.find((x) => x && x.bits_per_second) || null;
+  if (t.end) {
+    const e = t.end;
+    const rx = pick(e.sum_received, e.sum_received_bidir_reverse);
+    const tx = pick(e.sum_sent, e.sum_sent_bidir_reverse);
+    cells.push(rate(rx), rate(tx));
+    cells.push(ts.protocol === "UDP" && rx && rx.packets
+      ? `${rx.lost_percent.toFixed(2)} % / ${rx.jitter_ms.toFixed(3)} ms` : "");
+  } else {
+    const live = !t.error && isLast && t.last;
+    const sums = live ? [t.last.sum, t.last.sum_bidir_reverse].filter(Boolean) : [];
+    cells.push(rate(sums.find((x) => !x.sender)), rate(sums.find((x) => x.sender)), "");
+    if (!note) note = live ? "running" : "incomplete";
+  }
+  cells.push(note);
+  const tr = document.createElement("tr");
+  for (const c of cells) {
+    const td = document.createElement("td");
+    td.textContent = c;
+    tr.append(td);
+  }
+  return tr;
+}
+
+fetch("iperf3.log", { cache: "no-store" })
+  .then((r) => r.ok ? r.text() : (r.status === 404 ? "" : Promise.reject(r.statusText)))
+  .then((text) => {
+    const tests = parse(text);
+    const rows = document.getElementById("rows");
+    rows.replaceChildren();
+    if (!tests.length) {
+      rows.innerHTML = '<tr><td colspan="7">No tests yet.</td></tr>';
+      return;
+    }
+    tests.slice(-MAX_TESTS).reverse().forEach((t, i) => rows.append(row(t, i === 0)));
+  })
+  .catch((e) => {
+    document.getElementById("rows").innerHTML = `<tr><td colspan="7">Could not load the log: ${e}</td></tr>`;
+  });
+</script>
+</body>
+</html>
