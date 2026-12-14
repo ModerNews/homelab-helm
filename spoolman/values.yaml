@@ -1,0 +1,39 @@
+# Community chart from charts.ideaplexus.com; it tracks the Spoolman release.
+# Everything below is passed through to it.
+spoolman:
+  # The data volume is ReadWriteOnce, so a rolling update would wedge on it.
+  updateStrategy:
+    type: Recreate
+
+  # SQLite under the data directory, which is what the PVC covers.
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClass: local-path
+
+  extraEnvVars:
+    - name: TZ
+      value: Europe/Warsaw
+
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+  # Spoolman has no authentication of its own; like the other apps here it is
+  # reachable by anything that can reach the ingress.
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostname: spoolman.gruzin.eu
+    tls: true
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+      gethomepage.dev/enabled: "true"
+      gethomepage.dev/name: Spoolman
+      gethomepage.dev/group: Printing
+      gethomepage.dev/icon: spoolman.png
+      gethomepage.dev/description: Filament inventory
+      gethomepage.dev/weight: "10"

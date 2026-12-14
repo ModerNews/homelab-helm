@@ -1,0 +1,14 @@
+apiVersion: v2
+name: manyfold
+description: Wrapper chart for Manyfold - PostgreSQL via CloudNativePG, Redis and the model library volume
+type: application
+version: 0.2.0
+
+maintainers:
+  - name: Grzegorz Jagielski
+    url: https://github.com/ModerNews
+
+dependencies:
+  - name: manyfold
+    version: 0.5.4
+    repository: https://charts.ideaplexus.com

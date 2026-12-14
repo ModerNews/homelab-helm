@@ -1,0 +1,14 @@
+apiVersion: v2
+name: spoolman
+description: Wrapper chart for Spoolman - filament spool inventory, fed by the Home Assistant Elegoo integration
+type: application
+version: 0.2.0
+
+maintainers:
+  - name: Grzegorz Jagielski
+    url: https://github.com/ModerNews
+
+dependencies:
+  - name: spoolman
+    version: 2.11.1
+    repository: https://charts.ideaplexus.com
