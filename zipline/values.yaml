@@ -1,0 +1,92 @@
+image:
+  repository: ghcr.io/diced/zipline
+  # Pinned, not `latest`: 4.x minor bumps can carry one-way DB migrations (4.8
+  # moved Prisma to Drizzle). Back up the database before raising this.
+  tag: "4.8.5"
+  pullPolicy: IfNotPresent
+
+timezone: Europe/Warsaw
+
+port: 3000
+
+# Out-of-band Secret holding CORE_SECRET - see core-secret.example.yaml.
+coreSecret:
+  name: zipline-core
+  key: core-secret
+
+# CloudNativePG creates Secret/<clusterName>-app; its `uri` key is a complete
+# postgresql:// URL for the `zipline` owner, fed straight into DATABASE_URL.
+database:
+  clusterName: zipline-database
+  instances: 1
+  size: 2Gi
+  storageClass: local-path
+
+# Local datasource. Uploads are the bulk of the data; the database only holds
+# metadata.
+persistence:
+  enabled: true
+  size: 20Gi
+  storageClass: local-path
+  accessMode: ReadWriteOnce
+
+# Extra Zipline settings as plain env vars. Anything set here is locked
+# read-only in the dashboard (/dashboard/admin/settings); everything else stays
+# editable there.
+extraEnv: []
+#  - name: FILES_MAX_FILE_SIZE
+#    value: 1gb
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+ingress:
+  enabled: true
+  className: traefik
+  host: zipline.gruzin.eu
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    enabled: true
+    secretName: zipline-tls
+
+homepage:
+  enabled: true
+  name: Zipline
+  group: Notes
+  icon: zipline.png
+  description: File sharing
+  weight: 50
+  siteMonitor: http://zipline.zipline.svc.cluster.local/api/healthcheck
+
+# Keycloak client for Zipline, rendered by templates/oidc-client.yaml, and wired
+# into Zipline through OAUTH_OIDC_* env vars - no dashboard step needed.
+#
+# The credential lives in Vault at `secret/oidc/zipline` (single `client_secret`
+# key) and VSO materialises it - nothing here generates or holds it.
+oidc:
+  enabled: true
+  clientId: zipline
+  displayName: Zipline
+  keycloakCRName: keycloak
+  # The KeycloakOIDCClient and its copy of the credential are rendered into this
+  # namespace, not the app's: the operator resolves keycloakCRName only within the
+  # client's own namespace. See templates/oidc-client.yaml.
+  keycloakNamespace: keycloak
+  realm: homelab
+  issuerUrl: https://sso.gruzin.eu/realms/homelab
+  # Zipline accounts are created on first Keycloak login. The local login form
+  # stays as a fallback for when Keycloak is down.
+  registration: true
+  vault:
+    address: http://transit-vault.transit-vault.svc.cluster.local:8200
+    mount: secret
+    path: oidc/zipline
+    refreshAfter: 1h
+  redirectUris:
+    # Zipline's fixed OIDC callback route.
+    - https://zipline.gruzin.eu/api/auth/oauth/oidc
