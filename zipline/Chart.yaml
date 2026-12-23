@@ -1,0 +1,10 @@
+apiVersion: v2
+name: zipline
+description: Zipline file sharing / ShareX upload server - PostgreSQL via CloudNativePG, uploads volume and Keycloak SSO
+type: application
+version: 0.1.0
+appVersion: "4.8.5"
+
+maintainers:
+  - name: Grzegorz Jagielski
+    url: https://github.com/ModerNews

@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "zipline.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # RWO uploads volume - the old pod has to let go before the new one mounts it.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "zipline.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "zipline.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: zipline
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+            - name: CORE_PORT
+              value: {{ .Values.port | quote }}
+            - name: CORE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.coreSecret.name }}
+                  key: {{ .Values.coreSecret.key }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-app" .Values.database.clusterName }}
+                  key: uri
+            - name: DATASOURCE_TYPE
+              value: local
+            - name: DATASOURCE_LOCAL_DIRECTORY
+              value: /zipline/uploads
+            # TLS ends at Traefik; without these Zipline hands out http:// links
+            # and logs the ingress address instead of the client's.
+            - name: CORE_RETURN_HTTPS_URLS
+              value: "true"
+            - name: CORE_TRUST_PROXY
+              value: "true"
+            {{- with .Values.oidc }}
+            {{- if .enabled }}
+            - name: OAUTH_OIDC_CLIENT_ID
+              value: {{ .clientId | quote }}
+            - name: OAUTH_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "oidc-%s" .clientId }}
+                  key: client_secret
+            - name: OAUTH_OIDC_AUTHORIZE_URL
+              value: {{ printf "%s/protocol/openid-connect/auth" .issuerUrl | quote }}
+            - name: OAUTH_OIDC_TOKEN_URL
+              value: {{ printf "%s/protocol/openid-connect/token" .issuerUrl | quote }}
+            - name: OAUTH_OIDC_USERINFO_URL
+              value: {{ printf "%s/protocol/openid-connect/userinfo" .issuerUrl | quote }}
+            - name: OAUTH_OIDC_REDIRECT_URI
+              value: {{ first .redirectUris | quote }}
+            - name: FEATURES_OAUTH_REGISTRATION
+              value: {{ .registration | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+              protocol: TCP
+          # First boot runs the schema migrations, so give it room before the
+          # liveness probe can kill it.
+          startupProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: uploads
+              mountPath: /zipline/uploads
+      volumes:
+        - name: uploads
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-uploads
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
