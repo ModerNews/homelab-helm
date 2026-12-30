@@ -43,7 +43,7 @@ immich:
       enabled: true
     persistence:
       library:
-        existingClaim: immich-library
+        existingClaim: immich-library-warm
     configuration:
       storageTemplate:
         enabled: true

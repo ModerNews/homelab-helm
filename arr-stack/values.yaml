@@ -82,7 +82,7 @@ sonarr:
   persistence:
     config:
       type: hostPath
-      hostPath: /mnt/hdd/media/configs/sonarr/data
+      hostPath: /mnt/warm/configs/sonarr/data
       globalMounts:
         - path: /config
     data: *mediaVolume
@@ -141,7 +141,7 @@ radarr:
   persistence:
     config:
       type: hostPath
-      hostPath: /mnt/hdd/media/configs/radarr/config
+      hostPath: /mnt/warm/configs/radarr/config
       globalMounts:
         - path: /config
     data: *mediaVolume
@@ -200,7 +200,7 @@ prowlarr:
   persistence:
     config:
       type: hostPath
-      hostPath: /mnt/hdd/media/configs/prowlarr/config
+      hostPath: /mnt/warm/configs/prowlarr/config
       globalMounts:
         - path: /config
 
@@ -258,7 +258,7 @@ bazarr:
   persistence:
     config:
       type: hostPath
-      hostPath: /mnt/hdd/media/configs/bazarr/config
+      hostPath: /mnt/warm/configs/bazarr/config
       globalMounts:
         - path: /config
     data: *mediaVolume
@@ -349,7 +349,7 @@ qbittorrent:
   persistence:
     config:
       type: hostPath
-      hostPath: /mnt/hdd/opt/qbittorrent
+      hostPath: /mnt/warm/configs/qbittorrent
       globalMounts:
         - path: /config
     data: *mediaVolume
@@ -426,7 +426,7 @@ jellyseerr:
   persistence:
     config:
       type: hostPath
-      hostPath: /mnt/hdd/opt/jellyseerrconfig
+      hostPath: /mnt/warm/configs/jellyseerr
       globalMounts:
         - path: /app/config
 
@@ -590,13 +590,13 @@ jellyfin:
   persistence:
     config:
       enabled: true
-      existingClaim: jellyfin-config
+      existingClaim: jellyfin-config-warm
     media:
       enabled: false
     cache:
       enabled: true
       type: hostPath
-      hostPath: /mnt/hdd/media/configs/jellyfin/cache
+      hostPath: /mnt/warm/configs/jellyfin/cache
 
   ingress:
     enabled: true
@@ -637,7 +637,7 @@ jellyfin:
         path: /mnt/hdd/media/contents/anime
     - name: fonts
       hostPath:
-        path: /mnt/hdd/media/configs/jellyfin/fonts
+        path: /mnt/warm/configs/jellyfin/fonts
     # Single-node cluster, so a hostPath device is safe. Transcoding also needs
     # HardwareAccelerationType set in encoding.xml via the Jellyfin UI.
     - name: dri

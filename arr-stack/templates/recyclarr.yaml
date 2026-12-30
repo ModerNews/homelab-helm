@@ -115,7 +115,7 @@ spec:
           volumes:
             - name: config
               hostPath:
-                path: /mnt/hdd/media/configs/recyclarr
+                path: /mnt/warm/configs/recyclarr
                 type: DirectoryOrCreate
             - name: config-file
               configMap:
